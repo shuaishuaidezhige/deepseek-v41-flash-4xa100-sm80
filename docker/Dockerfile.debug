@@ -1,0 +1,18 @@
+# ==============================================================================
+# Optional debug overlay image with OpenSSH server pre-installed.
+# NEVER bake SSH keys into the image! Mount authorized_keys via K8s Secret or
+# Docker volume at /run/deepseek-ssh/authorized_keys, or set SSH_AUTHORIZED_KEYS.
+# ==============================================================================
+
+ARG PROD_IMAGE=ghcr.io/shuaishuaidezhige/deepseek-v41-flash-sm80:latest
+FROM ${PROD_IMAGE}
+
+RUN set -eux; \
+    export DEBIAN_FRONTEND=noninteractive; \
+    apt-get update -qq; \
+    apt-get install -y --no-install-recommends openssh-server curl ca-certificates iproute2 procps; \
+    rm -rf /var/lib/apt/lists/*; \
+    install -d -m 755 /run/sshd
+
+ENV ENABLE_SSH=1
+EXPOSE 22 8000

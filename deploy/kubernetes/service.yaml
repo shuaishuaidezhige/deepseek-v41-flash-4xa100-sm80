@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: deepseek-v41-flash-1214-api
+  namespace: vllm
+  labels:
+    app: deepseek-v41-flash-1214
+spec:
+  # Change to ClusterIP if exposing via Ingress / API Gateway
+  type: NodePort
+  selector:
+    app: deepseek-v41-flash-1214
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+      protocol: TCP

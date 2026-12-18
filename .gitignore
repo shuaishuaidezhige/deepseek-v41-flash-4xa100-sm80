@@ -1,0 +1,31 @@
+# Local environment overrides and secrets
+.env
+.env.local
+*.pem
+*.key
+authorized_keys
+id_ed25519*
+id_rsa*
+
+# Model weights & runtime caches
+models/
+weights/
+cache/
+*.safetensors
+*.bin
+*.pt
+
+# Logs & temporary benchmark outputs
+*.log
+*.pid
+tmp/
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local private Kubernetes overrides (never commit internal node names / PVCs / IPs)
+deploy/kubernetes/local/
+*.local.yaml
+*.local.yml

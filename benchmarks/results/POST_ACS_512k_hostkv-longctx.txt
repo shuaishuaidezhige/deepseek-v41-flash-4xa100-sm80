@@ -1,0 +1,4 @@
+[128K COLD] ptok=130069 cached=0 ttft=13.07s prefill=9951 tok/s dec=215.4 tok/s out_tok=75 reason=0 needle_pass=True out='SECRET-CODE-97792-128K\n\nVerification passcodes matter because they confirm that '
+[128K WARM] ptok=130064 cached=129024 ttft=0.65s dec=282.6 tok/s out_tok=76 reason=0 needle_pass=True out='The verification passcode is **SECRET-CODE-97792-128K**.\n\n3 brief tips for stori'
+[512K COLD] ptok=520069 cached=0 ttft=61.74s prefill=8423 tok/s dec=233.1 tok/s out_tok=71 reason=0 needle_pass=True out='SECRET-CODE-97792-512K\n\nVerification passcodes matter because they confirm that '
+[512K WARM] ptok=520064 cached=519168 ttft=1.84s dec=299.0 tok/s out_tok=78 reason=0 needle_pass=True out='The verification passcode is **SECRET-CODE-97792-512K**.\n\n3 brief tips for stori'

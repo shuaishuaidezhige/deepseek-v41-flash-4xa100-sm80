@@ -1,0 +1,142 @@
+# ==============================================================================
+# Stock-Image Kubernetes Deployment (NO custom Docker image build required!)
+#
+# Uses the pinned upstream image `canoziia/vllm-sm80@sha256:ef827782...` directly
+# and mounts `patches/` + `scripts/` via Kubernetes ConfigMaps.
+#
+# Prerequisites — create ConfigMaps from the repository root first:
+#   kubectl create namespace vllm --dry-run=client -o yaml | kubectl apply -f -
+#   kubectl -n vllm create configmap ds1214-patches \
+#     --from-file=patches/apply_01_prefill_local_gather.py \
+#     --dry-run=client -o yaml | kubectl apply -f -
+#   kubectl -n vllm create configmap ds1214-scripts \
+#     --from-file=scripts/profiles.sh \
+#     --from-file=scripts/entrypoint.sh \
+#     --from-file=scripts/stage_weights.py \
+#     --from-file=scripts/switch-mode.sh \
+#     --from-file=scripts/healthcheck.sh \
+#     --dry-run=client -o yaml | kubectl apply -f -
+#
+# Then apply:
+#   kubectl apply -f deploy/kubernetes/deployment-stock-image.yaml
+#   kubectl apply -f deploy/kubernetes/service.yaml
+# ==============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deepseek-v41-flash-1214
+  namespace: vllm
+  labels:
+    app: deepseek-v41-flash-1214
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: deepseek-v41-flash-1214
+  template:
+    metadata:
+      labels:
+        app: deepseek-v41-flash-1214
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      nodeSelector:
+        nvidia.com/gpu.product: NVIDIA-A100-80GB-PCIe
+        # kubernetes.io/hostname: <GPU_NODE_NAME>
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Equal
+          value: "true"
+          effect: NoSchedule
+      containers:
+        - name: deepseek
+          image: canoziia/vllm-sm80@sha256:ef827782c11520b69839cd3896b8c5cc56fcb7ee9cd7f00cca0c322674c69e14
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/bash", "/opt/ds1214/scripts/entrypoint.sh"]
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          env:
+            - name: DS1214_HOME
+              value: "/opt/ds1214"
+            - name: DS1214_PROFILE
+              value: "512k-hostkv"
+            - name: STAGE_TO_RAM
+              value: "1"
+            - name: MODEL_SRC_DIR
+              value: "/root/.cache/huggingface/DeepSeek-V4.1-Flash-1214"
+            - name: MODEL_RAM_DIR
+              value: "/mnt/ram/DeepSeek-V4.1-Flash-1214"
+            - name: SERVED_MODEL_NAME
+              value: "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+            - name: HOST
+              value: "0.0.0.0"
+            - name: PORT
+              value: "8000"
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: "16"
+              memory: "768Gi"
+              nvidia.com/gpu: "4"
+            limits:
+              memory: "1Ti"
+              nvidia.com/gpu: "4"
+          volumeMounts:
+            - name: model-storage
+              mountPath: /root/.cache/huggingface
+              readOnly: true
+            - name: shm
+              mountPath: /dev/shm
+            - name: ram
+              mountPath: /mnt/ram
+            - name: patches
+              mountPath: /opt/ds1214/patches
+              readOnly: true
+            - name: scripts
+              mountPath: /opt/ds1214/scripts
+              readOnly: true
+      volumes:
+        - name: model-storage
+          persistentVolumeClaim:
+            claimName: deepseek-models-pvc
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Gi
+        - name: ram
+          emptyDir:
+            medium: Memory
+            sizeLimit: 512Gi
+        - name: patches
+          configMap:
+            name: ds1214-patches
+            defaultMode: 0644
+        - name: scripts
+          configMap:
+            name: ds1214-scripts
+            defaultMode: 0755

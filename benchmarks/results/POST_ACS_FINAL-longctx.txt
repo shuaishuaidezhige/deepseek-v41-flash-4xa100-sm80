@@ -1,0 +1,4 @@
+[128K COLD] ptok=130061 cached=0 ttft=11.50s prefill=11311 tok/s dec=326.0 tok/s needle_pass=True out='SECRET-CODE-80180-128K'
+[128K WARM] ptok=130056 cached=129920 ttft=0.56s dec=313.4 tok/s needle_pass=True out='SECRET-CODE-80180-128K'
+[256K COLD] ptok=260061 cached=0 ttft=21.18s prefill=12277 tok/s dec=307.0 tok/s needle_pass=True out='SECRET-CODE-80180-256K'
+[256K WARM] ptok=260056 cached=259968 ttft=0.92s dec=304.0 tok/s needle_pass=True out='SECRET-CODE-80180-256K'

@@ -1,0 +1,6 @@
+=== 1. COLD 32K PREFILL (2 rounds, round 2 = JIT-free) ===
+  round 0: ptok=32786 cached=0 ttft=6.948s prefill_tps=4719 dec_tps=261.2
+  round 1: ptok=32786 cached=0 ttft=5.364s prefill_tps=6112 dec_tps=310.6
+=== 2. MIXED WORKLOAD (7 code decode streams + 1 concurrent 32K prefill @ t=+0.6s) ===
+  7x decode during 32K prefill: decode_sum=408.7 tok/s | wall=393.2 tok/s | step_p50=32.7 ms | step_p95=365.3 ms | max_stall=410.2 ms
+  concurrent 32K prefill: ptok=32783 cached=0 ttft=7.756s prefill_tps=4227

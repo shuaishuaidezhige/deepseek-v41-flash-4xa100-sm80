@@ -1,0 +1,55 @@
+# ==============================================================================
+# Docker Compose deployment for DeepSeek-V4.1-Flash-1214 on 4x A100 80GB PCIe
+#
+# Quick start:
+#   1. cp .env.example .env && edit MODEL_SRC_DIR / DS1214_PROFILE / IMAGE_NAME
+#   2. make build
+#   3. docker compose -f deploy/docker-compose/docker-compose.yml --env-file .env up -d
+# ==============================================================================
+
+services:
+  deepseek-v41-flash:
+    image: ${IMAGE_NAME:-deepseek-v41-flash-sm80:latest}
+    container_name: deepseek-v41-flash-1214
+    restart: unless-stopped
+    ipc: host
+    shm_size: "256g"
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    environment:
+      DS1214_PROFILE: ${DS1214_PROFILE:-512k-hostkv}
+      STAGE_TO_RAM: ${STAGE_TO_RAM:-1}
+      STAGE_WORKERS: ${STAGE_WORKERS:-6}
+      MODEL_SRC_DIR: /data/model
+      MODEL_RAM_DIR: /mnt/ram/DeepSeek-V4.1-Flash-1214
+      SERVED_MODEL_NAME: ${SERVED_MODEL_NAME:-deepseek-ai/DeepSeek-V4.1-Flash-1214}
+      HOST: "0.0.0.0"
+      PORT: "${PORT:-8000}"
+      VLLM_API_KEY: ${VLLM_API_KEY:-}
+      CUDA_VISIBLE_DEVICES: ${CUDA_VISIBLE_DEVICES:-0,1,2,3}
+      NCCL_IB_DISABLE: ${NCCL_IB_DISABLE:-1}
+      VLLM_DSV41_AMPERE_AR_RING_MIN_ROWS: ${VLLM_DSV41_AMPERE_AR_RING_MIN_ROWS:-}
+    ports:
+      - "${PORT:-8000}:8000"
+    volumes:
+      # Read-only mount of the 48-shard official model directory on host disk/NFS
+      - "${MODEL_SRC_DIR:-/data/huggingface/DeepSeek-V4.1-Flash-1214}:/data/model:ro"
+      # tmpfs RAM disk for ~476 GiB weight staging (requires host RAM >= 768 GiB; set STAGE_TO_RAM=0 otherwise)
+      - type: tmpfs
+        target: /mnt/ram
+        tmpfs:
+          size: 549755813888  # 512 GiB
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0", "1", "2", "3"]
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "/opt/ds1214/scripts/healthcheck.sh"]
+      interval: 15s
+      timeout: 5s
+      start_period: 900s
+      retries: 3

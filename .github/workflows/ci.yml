@@ -1,0 +1,41 @@
+name: CI — Privacy & Syntax Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run automated privacy & secret leak audit
+        run: python3 scripts/privacy_check.py .
+
+      - name: Compile-check Python scripts
+        run: python3 -m py_compile patches/*.py scripts/*.py benchmarks/*.py examples/*.py deploy/oci-standalone/*.py
+
+      - name: Syntax-check Bash scripts
+        run: |
+          for f in docker/*.sh scripts/*.sh examples/*.sh deploy/oci-standalone/*.sh; do
+            echo "Checking $f"
+            bash -n "$f"
+          done
+
+      - name: Validate YAML files
+        run: |
+          pip install -q pyyaml
+          python3 - <<'PY'
+          import pathlib, yaml
+          for p in sorted(pathlib.Path(".").rglob("*.y*ml")):
+              docs = list(yaml.safe_load_all(p.read_text(encoding="utf-8")))
+              print(f"YAML OK ({len(docs)} doc(s)): {p}")
+          PY

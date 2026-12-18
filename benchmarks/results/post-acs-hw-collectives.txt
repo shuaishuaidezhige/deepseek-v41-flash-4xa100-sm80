@@ -1,0 +1,51 @@
+=== 1. GPU HBM2e BANDWIDTH (256 MiB D2D copy) ===
+  GPU0 (NVIDIA A100 80GB PCIe): 1655.2 GB/s (0.324 ms)
+  GPU1 (NVIDIA A100 80GB PCIe): 1653.6 GB/s (0.325 ms)
+  GPU2 (NVIDIA A100 80GB PCIe): 1655.5 GB/s (0.324 ms)
+  GPU3 (NVIDIA A100 80GB PCIe): 1655.5 GB/s (0.324 ms)
+
+=== 2. HOST <-> GPU H2D/D2H BANDWIDTH (NUMA 0 vs NUMA 1 pinned, 64 MiB) ===
+  GPU0 (NUMA1) <-> Host NUMA0: H2D=25.33 GB/s, D2H=26.33 GB/s, 4KB sync lat=14.2 us
+  GPU0 (NUMA1) <-> Host NUMA1: H2D=25.28 GB/s, D2H=26.34 GB/s, 4KB sync lat=14.0 us
+
+=== 3. PAIRWISE GPU P2P BANDWIDTH & LATENCY ===
+  -- Size = 16 MB (16777216 B) --
+    GPU0<->GPU1: uni= 24.59 GB/s (  682.3 us) | bidir_sum= 47.86 GB/s (23.93/dir)
+    GPU0<->GPU2: uni= 24.59 GB/s (  682.2 us) | bidir_sum= 47.89 GB/s (23.94/dir)
+    GPU0<->GPU3: uni= 24.56 GB/s (  683.2 us) | bidir_sum= 47.90 GB/s (23.95/dir)
+    GPU1<->GPU2: uni= 24.63 GB/s (  681.1 us) | bidir_sum= 47.90 GB/s (23.95/dir)
+    GPU1<->GPU3: uni= 24.54 GB/s (  683.6 us) | bidir_sum= 47.92 GB/s (23.96/dir)
+    GPU2<->GPU3: uni= 24.55 GB/s (  683.3 us) | bidir_sum= 47.97 GB/s (23.99/dir)
+  -- Size = 0.48 MB (503316 B) --
+    GPU0<->GPU1: uni= 13.21 GB/s (   38.1 us) | bidir_sum= 20.19 GB/s (10.10/dir)
+    GPU0<->GPU2: uni= 13.01 GB/s (   38.7 us) | bidir_sum= 20.21 GB/s (10.11/dir)
+    GPU0<->GPU3: uni= 13.13 GB/s (   38.3 us) | bidir_sum= 20.17 GB/s (10.09/dir)
+    GPU1<->GPU2: uni= 13.12 GB/s (   38.4 us) | bidir_sum= 20.07 GB/s (10.03/dir)
+    GPU1<->GPU3: uni= 12.98 GB/s (   38.8 us) | bidir_sum= 20.11 GB/s (10.06/dir)
+    GPU2<->GPU3: uni= 12.85 GB/s (   39.2 us) | bidir_sum= 20.14 GB/s (10.07/dir)
+
+=== 4. 4-GPU SIMULTANEOUS RING P2P BANDWIDTH (0->1->2->3->0, 16 MB) ===
+  Ring 0->1->2->3->0: per_gpu=23.84 GB/s | 4-GPU aggregate=95.35 GB/s (0.704 ms)
+  Ring 0->2->1->3->0: per_gpu=23.31 GB/s | 4-GPU aggregate=93.23 GB/s (0.720 ms)
+
+=== 5. 4-GPU ALLREDUCE MICROBENCHMARK (H=5120 BF16, CUDA Graph replay, us/AR) ===
+  cute_pcie           : M=1:   9.8us | M=2:   5.6us | M=6:   8.0us | M=12:  11.9us | M=24:  19.5us | M=48:  38.5us | M=96:  72.7us | M=192: 143.2us
+    -> 86x AR/step (ms): {6: 0.69, 24: 1.68, 48: 3.31}
+  cute_ring_all       : M=1:   9.7us | M=2:  14.4us | M=6:  13.3us | M=12:  15.8us | M=24:  21.8us | M=48:  39.4us | M=96:  73.1us | M=192: 143.5us
+    -> 86x AR/step (ms): {6: 1.14, 24: 1.87, 48: 3.39}
+  cute_twoshot        : M=1:   5.2us | M=2:   5.7us | M=6:   8.0us | M=12:  11.7us | M=24:  19.6us | M=48:  38.0us | M=96:  73.5us | M=192: 144.4us
+    -> 86x AR/step (ms): {6: 0.69, 24: 1.69, 48: 3.27}
+  nccl_p2p_auto       : M=1:  21.3us | M=2:  23.8us | M=6:  25.0us | M=12:  31.6us | M=24:  49.4us | M=48:  87.6us | M=96: 114.1us | M=192: 184.3us | M=3072:2211.0us
+    -> 86x AR/step (ms): {6: 2.15, 24: 4.25, 48: 7.53}
+  nccl_p2p_simple     : M=1:  57.4us | M=2:  60.1us | M=6:  76.7us | M=12:  66.2us | M=24:  71.9us | M=48:  86.7us | M=96: 115.1us | M=192: 183.9us | M=3072:2224.0us
+    -> 86x AR/step (ms): {6: 6.6, 24: 6.18, 48: 7.46}
+  nccl_p2p_ll         : M=1:  21.1us | M=2:  23.6us | M=6:  24.7us | M=12:  31.4us | M=24:  49.3us | M=48:  81.8us | M=96: 147.4us | M=192: 279.1us | M=3072:4218.7us
+    -> 86x AR/step (ms): {6: 2.12, 24: 4.24, 48: 7.03}
+  nccl_p2p_ll128      : M=1:  41.3us | M=2:  34.6us | M=6:  41.1us | M=12:  43.0us | M=24:  47.1us | M=48:  62.3us | M=96:  96.9us | M=192: 169.2us | M=3072:2296.4us
+    -> 86x AR/step (ms): {6: 3.53, 24: 4.05, 48: 5.36}
+  nccl_shm_auto       : M=1:  36.1us | M=2:  44.8us | M=6:  51.4us | M=12:  94.1us | M=24: 134.9us | M=48: 194.7us | M=96: 349.3us | M=192: 645.9us | M=3072:9493.4us
+    -> 86x AR/step (ms): {6: 4.42, 24: 11.6, 48: 16.74}
+  nccl_shm_ll         : M=1:  36.3us | M=2:  44.3us | M=6:  51.5us | M=12:  90.2us | M=24: 167.0us | M=48: 314.2us | M=96: 613.6us | M=192:1213.5us | M=3072:19131.1us
+    -> 86x AR/step (ms): {6: 4.43, 24: 14.36, 48: 27.02}
+  nccl_shm_simple     : M=1:  74.8us | M=2:  82.5us | M=6:  97.8us | M=12: 125.9us | M=24: 137.6us | M=48: 196.6us | M=96: 355.5us | M=192: 646.8us | M=3072:9468.1us
+    -> 86x AR/step (ms): {6: 8.41, 24: 11.83, 48: 16.91}

@@ -1,0 +1,69 @@
+# ==============================================================================
+# Production Prometheus ServiceMonitor + Alerting Rules for DeepSeek-V4.1-Flash
+# Requires prometheus-operator (kube-prometheus-stack) or adapt rules to plain Prometheus.
+# ==============================================================================
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: deepseek-v41-flash-1214
+  namespace: vllm
+  labels:
+    app: deepseek-v41-flash-1214
+spec:
+  selector:
+    matchLabels:
+      app: deepseek-v41-flash-1214
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+      scrapeTimeout: 10s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: deepseek-v41-flash-alerts
+  namespace: vllm
+spec:
+  groups:
+    - name: deepseek-v41-flash.rules
+      rules:
+        # 1. KV cache preemption detected (should stay 0 under healthy sizing)
+        - alert: DeepSeekKVCachePreemption
+          expr: increase(vllm:num_preemptions_total{job=~".*deepseek.*"}[5m]) > 0
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "DeepSeek-V4.1-Flash experienced KV cache preemptions"
+            description: "KV preemptions > 0 in the last 5m. Consider enabling Host KV Offload (512k-hostkv / 1m-hostkv) or capping max_num_seqs."
+
+        # 2. KV cache pool saturation (> 85%)
+        - alert: DeepSeekKVCacheHighUtilization
+          expr: vllm:kv_cache_usage_perc{job=~".*deepseek.*"} > 0.85
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "DeepSeek KV cache usage above 85%"
+            description: "KV pool usage is {{ $value | humanizePercentage }}."
+
+        # 3. Request queue backlog
+        - alert: DeepSeekHighQueueWaiting
+          expr: vllm:num_requests_waiting{job=~".*deepseek.*"} > 16
+          for: 3m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High number of queued requests on DeepSeek-V4.1-Flash"
+            description: "{{ $value }} requests waiting in queue for > 3 minutes."
+
+        # 4. Elevated Inter-Token Latency (ITL P95 > 80ms suggests PCIe/CPU contention)
+        - alert: DeepSeekHighDecodeITL
+          expr: histogram_quantile(0.95, sum(rate(vllm:inter_token_latency_seconds_bucket{job=~".*deepseek.*"}[5m])) by (le)) > 0.08
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "DeepSeek P95 inter-token latency exceeded 80 ms"
+            description: "P95 ITL is {{ $value }}s. Check GPU clocks, CPU load, and PCIe ACS/IOMMU status."

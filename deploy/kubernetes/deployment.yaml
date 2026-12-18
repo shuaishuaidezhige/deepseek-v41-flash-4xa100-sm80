@@ -1,0 +1,129 @@
+# ==============================================================================
+# Production Kubernetes Deployment (uses custom image built from docker/Dockerfile)
+#
+# Key improvements over legacy inline-script manifests:
+#   - TP4 Host KV patch baked into image (zero runtime apt-get / PVC patch drift)
+#   - Clean PID 1 vLLM process with real HTTP /health startup, readiness & liveness probes
+#   - Zero SSH daemon or hardcoded keys in production
+#   - Switch modes via a single env var: DS1214_PROFILE (512k-hostkv | 1m-hostkv | 1m-gpu | 256k-gpu | baseline)
+#
+# Before applying:
+#   1. Replace `image` with your built registry image (e.g., ghcr.io/<org>/deepseek-v41-flash-sm80:latest)
+#   2. Replace `persistentVolumeClaim.claimName` with your model storage PVC
+#   3. (Optional) Pin `kubernetes.io/hostname` in nodeSelector if targeting a specific PCIe-tuned node
+# ==============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deepseek-v41-flash-1214
+  namespace: vllm
+  labels:
+    app: deepseek-v41-flash-1214
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: deepseek-v41-flash-1214
+  template:
+    metadata:
+      labels:
+        app: deepseek-v41-flash-1214
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      nodeSelector:
+        nvidia.com/gpu.product: NVIDIA-A100-80GB-PCIe
+        # Optional: pin to a specific ACS/IOMMU-tuned GPU node
+        # kubernetes.io/hostname: <GPU_NODE_NAME>
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Equal
+          value: "true"
+          effect: NoSchedule
+      containers:
+        - name: deepseek
+          image: ghcr.io/shuaishuaidezhige/deepseek-v41-flash-sm80:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          env:
+            - name: DS1214_PROFILE
+              value: "512k-hostkv"
+            - name: STAGE_TO_RAM
+              value: "1"
+            - name: STAGE_WORKERS
+              value: "6"
+            - name: MODEL_SRC_DIR
+              value: "/root/.cache/huggingface/DeepSeek-V4.1-Flash-1214"
+            - name: MODEL_RAM_DIR
+              value: "/mnt/ram/DeepSeek-V4.1-Flash-1214"
+            - name: SERVED_MODEL_NAME
+              value: "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+            - name: HOST
+              value: "0.0.0.0"
+            - name: PORT
+              value: "8000"
+            # Uncomment ONLY if host still has PCIe ACS enabled (before applying docs/*/pcie-acs-iommu-sop.md)
+            # - name: VLLM_DSV41_AMPERE_AR_RING_MIN_ROWS
+            #   value: "192"
+            # Optional: inject OpenAI-compatible API key from a Kubernetes Secret
+            # - name: VLLM_API_KEY
+            #   valueFrom:
+            #     secretKeyRef:
+            #       name: deepseek-api-key
+            #       key: api-key
+          # Allow up to 20 min for initial 476 GiB CephFS/NFS -> tmpfs staging + CUDA graph capture
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: "16"
+              memory: "768Gi"
+              nvidia.com/gpu: "4"
+            limits:
+              memory: "1Ti"
+              nvidia.com/gpu: "4"
+          volumeMounts:
+            - name: model-storage
+              mountPath: /root/.cache/huggingface
+              readOnly: true
+            - name: shm
+              mountPath: /dev/shm
+            - name: ram
+              mountPath: /mnt/ram
+      volumes:
+        - name: model-storage
+          persistentVolumeClaim:
+            claimName: deepseek-models-pvc
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Gi
+        - name: ram
+          emptyDir:
+            medium: Memory
+            sizeLimit: 512Gi
